@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import OpenAI from "openai";
 import pg from "pg";
+import { timingSafeEqual } from "node:crypto";
 
 const { Pool } = pg;
 const app = express();
@@ -20,6 +21,10 @@ if (!process.env.OPENAI_API_KEY) {
 
 if (!process.env.DATABASE_URL) {
   throw new Error("Missing DATABASE_URL.");
+}
+
+if (!process.env.DUCKAI_SERVER_SECRET) {
+  throw new Error("Missing DUCKAI_SERVER_SECRET.");
 }
 
 const client = new OpenAI({
@@ -46,7 +51,6 @@ const MAX_MESSAGE_LENGTH = 7000;
 // ==========================================
 
 async function initializeDatabase() {
-  // Existing profile table. Its data is preserved.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS duckai_profiles (
       user_id TEXT PRIMARY KEY,
@@ -60,7 +64,6 @@ async function initializeDatabase() {
     );
   `);
 
-  // New long-term memory table.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS duckai_memories (
       id BIGSERIAL PRIMARY KEY,
@@ -104,6 +107,27 @@ function getUserId(userId, playerName) {
   }
 
   return `name:${String(playerName || "Unknown").toLowerCase()}`;
+}
+
+function isAuthorizedMemoryRequest(req) {
+  const provided = req.headers["x-duckai-secret"];
+  const expected = process.env.DUCKAI_SERVER_SECRET;
+
+  if (
+    typeof provided !== "string" ||
+    typeof expected !== "string"
+  ) {
+    return false;
+  }
+
+  const providedBuffer = Buffer.from(provided);
+  const expectedBuffer = Buffer.from(expected);
+
+  if (providedBuffer.length !== expectedBuffer.length) {
+    return false;
+  }
+
+  return timingSafeEqual(providedBuffer, expectedBuffer);
 }
 
 function createDefaultProfile(userId, playerName) {
@@ -262,10 +286,6 @@ function updateProfileFromMessage(profile, message) {
 // SMART MEMORY DETECTION
 // ==========================================
 
-// Only run the extra AI memory request when the
-// player appears to share a preference or asks DuckAI
-// to remember something.
-
 function shouldCheckForMemory(message) {
   const text = message.toLowerCase();
 
@@ -416,7 +436,6 @@ async function saveLongTermMemories(userId, memories) {
     );
   }
 
-  // Keep the most recent 40 memories for each player.
   await pool.query(
     `
     DELETE FROM duckai_memories
@@ -451,6 +470,154 @@ async function getLongTermMemories(userId) {
 
   return result.rows;
 }
+
+// ==========================================
+// MEMORY MANAGER API
+// ==========================================
+
+app.post("/memory", async (req, res) => {
+  try {
+    if (!isAuthorizedMemoryRequest(req)) {
+      return res.status(401).json({
+        ok: false,
+        error: "Unauthorized"
+      });
+    }
+
+    const {
+      action,
+      userId,
+      memoryKey,
+      memoryValue
+    } = req.body ?? {};
+
+    const safeUserId = safeString(userId, 100);
+
+    if (!safeUserId || !/^\d+$/.test(safeUserId)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Invalid user ID."
+      });
+    }
+
+    // LIST MEMORIES
+    if (action === "ListMemories") {
+      const result = await pool.query(
+        `
+        SELECT memory_key, category, memory_value, updated_at
+        FROM duckai_memories
+        WHERE user_id = $1
+        ORDER BY updated_at DESC
+        LIMIT $2
+        `,
+        [safeUserId, MAX_SAVED_FACTS]
+      );
+
+      return res.json({
+        ok: true,
+        memories: result.rows
+      });
+    }
+
+    // UPDATE MEMORY
+    if (action === "UpdateMemory") {
+      const key = safeString(memoryKey, 60)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "");
+
+      const value = safeString(memoryValue, 300);
+
+      if (!key || !value) {
+        return res.status(400).json({
+          ok: false,
+          error: "Missing memory key or value."
+        });
+      }
+
+      const result = await pool.query(
+        `
+        UPDATE duckai_memories
+        SET memory_value = $1,
+            updated_at = NOW()
+        WHERE user_id = $2
+          AND memory_key = $3
+        RETURNING memory_key, category, memory_value, updated_at
+        `,
+        [value, safeUserId, key]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          ok: false,
+          error: "Memory not found."
+        });
+      }
+
+      return res.json({
+        ok: true,
+        memory: result.rows[0]
+      });
+    }
+
+    // DELETE ONE MEMORY
+    if (action === "DeleteMemory") {
+      const key = safeString(memoryKey, 60)
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, "");
+
+      if (!key) {
+        return res.status(400).json({
+          ok: false,
+          error: "Missing memory key."
+        });
+      }
+
+      const result = await pool.query(
+        `
+        DELETE FROM duckai_memories
+        WHERE user_id = $1
+          AND memory_key = $2
+        RETURNING memory_key
+        `,
+        [safeUserId, key]
+      );
+
+      return res.json({
+        ok: true,
+        deleted: result.rowCount > 0
+      });
+    }
+
+    // CLEAR ALL MEMORIES
+    if (action === "ClearMemories") {
+      const result = await pool.query(
+        `
+        DELETE FROM duckai_memories
+        WHERE user_id = $1
+        `,
+        [safeUserId]
+      );
+
+      return res.json({
+        ok: true,
+        deletedCount: result.rowCount
+      });
+    }
+
+    return res.status(400).json({
+      ok: false,
+      error: "Unknown memory action."
+    });
+
+  } catch (error) {
+    console.error("DuckAI memory manager error:", error);
+
+    return res.status(500).json({
+      ok: false,
+      error: "Memory manager failed."
+    });
+  }
+});
 
 // ==========================================
 // SYSTEM PROMPT
@@ -564,7 +731,8 @@ app.get("/", async (req, res) => {
       server: "DuckAI",
       status: "online",
       database: "connected",
-      memory: "enabled"
+      memory: "enabled",
+      memoryManager: "enabled"
     });
   } catch (error) {
     console.error("Health check failed:", error);
@@ -636,7 +804,6 @@ app.post("/duckai", async (req, res) => {
           );
         }
       } catch (memoryError) {
-        // A memory failure should not stop normal chat.
         console.error(
           "DuckAI memory extraction error:",
           memoryError
