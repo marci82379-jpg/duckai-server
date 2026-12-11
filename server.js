@@ -20,11 +20,15 @@ for (const key of [
   "DATABASE_URL",
   "DUCKAI_SERVER_SECRET"
 ]) {
-  if (!process.env[key]) throw new Error(`Missing ${key}.`);
+  if (!process.env[key]?.trim()) {
+    throw new Error(`Missing ${key}.`);
+  }
 }
 
 const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
+  apiKey: process.env.OPENAI_API_KEY.trim(),
+  timeout: 120000,
+  maxRetries: 2
 });
 
 const MODEL = "gpt-5.4-mini";
@@ -46,6 +50,21 @@ const MAX_MEMORY_DESCRIPTION = 10000;
 const MAX_RELEVANT_MEMORIES = 400;
 const MAX_EVENTS = 600;
 const MAX_PROJECTS = 200;
+
+// ==========================================
+// OPENAI ERROR LOGGER
+// ==========================================
+
+function logOpenAIError(label, error) {
+  console.error(`[${label}] OpenAI ERROR`, {
+    name: error?.name || "UnknownError",
+    message: error?.message || "Unknown error",
+    status: error?.status || null,
+    code: error?.code || null,
+    type: error?.type || null,
+    requestId: error?.request_id || null
+  });
+}
 
 // ==========================================
 // ADAPTIVE PROFILE
@@ -544,8 +563,6 @@ function sanitizeEvents(events) {
 
 // ==========================================
 // AUTOMATIC MEMORY EXTRACTION
-// IMPORTANT: THIS RUNS ON EVERY MESSAGE.
-// NO KEYWORD FILTER.
 // ==========================================
 
 async function extractMemories(message, existingMemories = []) {
@@ -916,9 +933,6 @@ function scoreMemory(memory, query) {
 }
 
 async function getRelevantMemories(userId, message) {
-  // All saved memories are loaded, not just the first five.
-  // This improves recall across separate chats.
-
   const allMemories = await getLongTermMemories(userId);
 
   const ranked = allMemories
@@ -1656,8 +1670,6 @@ app.post("/duckai", async (req, res) => {
 
     // ======================================
     // AUTOMATIC MEMORY EXTRACTION
-    // RUNS ON EVERY SINGLE USER MESSAGE
-    // NO KEYWORD CHECK
     // ======================================
 
     let extractedMemoryCount = 0;
@@ -1704,6 +1716,8 @@ app.post("/duckai", async (req, res) => {
 
     } catch (memoryError) {
       memoryExtractionStatus = "failed";
+
+      logOpenAIError("AUTOMATIC MEMORY EXTRACTION", memoryError);
 
       console.error(
         "[MEMORY] Automatic extraction/save failed:",
@@ -1760,6 +1774,8 @@ app.post("/duckai", async (req, res) => {
     // OPENAI RESPONSE
     // ======================================
 
+    console.log(`[CHAT] Sending request to OpenAI model: ${MODEL}`);
+
     const response = await client.responses.create({
       model: MODEL,
       input
@@ -1770,6 +1786,8 @@ app.post("/duckai", async (req, res) => {
     if (!answer) {
       throw new Error("The AI returned an empty response.");
     }
+
+    console.log("[CHAT] OpenAI response received successfully.");
 
     // ======================================
     // RESPONSE
@@ -1797,7 +1815,14 @@ app.post("/duckai", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("DuckAI chat error:", error);
+    console.error("========== DUCKAI CHAT ERROR ==========");
+    console.error("Message:", error?.message);
+    console.error("Status:", error?.status);
+    console.error("Code:", error?.code);
+    console.error("Type:", error?.type);
+    console.error("Name:", error?.name);
+    console.error("Request ID:", error?.request_id);
+    console.error("=======================================");
 
     return res.status(500).json({
       ok: false,
