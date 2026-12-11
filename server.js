@@ -37,15 +37,15 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000
 });
 
-const MAX_MEMORY = 10;
-const MAX_SAVED_FACTS = 40;
-const MAX_TOPICS = 6;
-const MAX_HISTORY = 12;
-const MAX_MESSAGE_LENGTH = 70000;
-const MAX_MEMORY_DESCRIPTION = 1000;
-const MAX_RELEVANT_MEMORIES = 40;
-const MAX_EVENTS = 60;
-const MAX_PROJECTS = 20;
+const MAX_MEMORY = 100;
+const MAX_SAVED_FACTS = 400;
+const MAX_TOPICS = 60;
+const MAX_HISTORY = 120;
+const MAX_MESSAGE_LENGTH = 700000;
+const MAX_MEMORY_DESCRIPTION = 10000;
+const MAX_RELEVANT_MEMORIES = 400;
+const MAX_EVENTS = 600;
+const MAX_PROJECTS = 200;
 
 // ==========================================
 // ADAPTIVE PROFILE
