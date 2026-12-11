@@ -1346,7 +1346,10 @@ async function getProjects(userId) {
 }
 
 async function saveProject(userId, input) {
-  const name = safeString(input.projectName, 100);
+ const name = safeString(
+  input.projectName || input.name,
+  100
+);
 
   const key = safeString(
     input.projectKey ||
@@ -1853,9 +1856,10 @@ app.post("/brain", async (req, res) => {
     // --------------------------------------
 
     if (action === "DeleteProject") {
-      const key = safeString(
-        req.body.projectKey,
-        60
+     const key = safeString(
+  req.body.projectKey || req.body.projectId,
+  60
+)
       )
         .toLowerCase()
         .replace(/[^a-z0-9_]/g, "");
