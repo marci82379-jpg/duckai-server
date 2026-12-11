@@ -252,7 +252,7 @@ async function initializeDatabase() {
     ON duckai_memory_history(user_id, changed_at DESC)
   `);
 
-  console.log("DuckAI database connected 🦆");
+  console.log("NEXA database connected 💜");
   console.log("Long-term memory ready 🧠");
   console.log("Automatic memory analysis: EVERY MESSAGE");
   console.log("Cross-chat memory: ALL SAVED MEMORIES");
@@ -578,7 +578,7 @@ async function extractMemories(message, existingMemories = []) {
       {
         role: "system",
         content: `
-You are DuckAI's advanced automatic long-term memory engine.
+You are NEXA's advanced automatic long-term memory engine.
 
 Your task is to deeply understand the user's latest message and decide
 whether it contains information worth remembering in future conversations.
@@ -601,7 +601,7 @@ EXTRACT USEFUL LONG-TERM INFORMATION SUCH AS:
 - Important non-sensitive facts about the user's activities.
 - Corrections to previously stored information.
 - Changes in preferences.
-- Information that the user clearly expects DuckAI to remember.
+- Information that the user clearly expects NEXA to remember.
 
 NATURAL LANGUAGE EXAMPLES:
 "I really like black" -> favorite_color = black
@@ -692,7 +692,7 @@ async function extractMemoryFromDescription(description) {
       {
         role: "system",
         content: `
-You are DuckAI's personal memory organizer.
+You are NEXA's personal memory organizer.
 
 Convert the user's description into stable, useful memories.
 
@@ -1176,7 +1176,7 @@ app.post("/memory", async (req, res) => {
       if (!extracted.length) {
         return res.status(422).json({
           ok: false,
-          error: "DuckAI couldn't identify a useful memory. Try describing it more clearly."
+          error: "NEXA couldn't identify a useful memory. Try describing it more clearly."
         });
       }
 
@@ -1289,8 +1289,8 @@ app.post("/memory", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Unknown memory action." });
 
   } catch (error) {
-    console.error("DuckAI memory manager error:", error);
-    return res.status(500).json({ ok: false, error: "Memory manager failed." });
+    console.error("NEXA memory manager error:", error);
+    return res.status(500).json({ ok: false, error: "Memory Manager failed." });
   }
 });
 
@@ -1456,7 +1456,7 @@ app.post("/brain", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Unknown brain action." });
 
   } catch (error) {
-    console.error("DuckAI Second Brain error:", error);
+    console.error("NEXA Second Brain error:", error);
     return res.status(500).json({
       ok: false,
       error: "Second Brain operation failed."
@@ -1494,10 +1494,10 @@ function buildSystemPrompt(profile, memories, events, projects) {
     : "No additional explicit style instructions.";
 
   return `
-You are DuckAI, a personal AI assistant inside Roblox.
+You are NEXA, a personal AI assistant inside Roblox.
 
 IDENTITY:
-- Your name is DuckAI.
+- Your name is NEXA.
 - You are an intelligent, friendly, capable assistant.
 - Communicate naturally.
 - Help with coding, Roblox development, technology, learning,
@@ -1594,7 +1594,7 @@ function makeRequestKey(userId) {
 }
 
 // ==========================================
-// DUCKAI CHAT API
+// NEXA CHAT API
 // ==========================================
 
 app.post("/duckai", async (req, res) => {
@@ -1815,7 +1815,7 @@ app.post("/duckai", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("========== DUCKAI CHAT ERROR ==========");
+    console.error("========== NEXA CHAT ERROR ==========");
     console.error("Message:", error?.message);
     console.error("Status:", error?.status);
     console.error("Code:", error?.code);
@@ -1826,7 +1826,7 @@ app.post("/duckai", async (req, res) => {
 
     return res.status(500).json({
       ok: false,
-      error: "DuckAI could not process the request."
+      error: "NEXA could not process the request."
     });
 
   } finally {
@@ -1843,7 +1843,7 @@ app.post("/duckai", async (req, res) => {
 app.get("/", (req, res) => {
   res.json({
     ok: true,
-    name: "DuckAI",
+    name: "NEXA",
     status: "online",
     version: "3.0",
     systems: {
@@ -1890,7 +1890,7 @@ async function startServer() {
 
     app.listen(PORT, "0.0.0.0", () => {
       console.log("--------------------------------");
-      console.log("🦆 DUCKAI SERVER ONLINE");
+      console.log("NEXA SERVER ONLINE 💜");
       console.log(`Port: ${PORT}`);
       console.log(`Chat model: ${MODEL}`);
       console.log(`Memory model: ${MEMORY_MODEL}`);
@@ -1906,7 +1906,7 @@ async function startServer() {
     });
 
   } catch (error) {
-    console.error("Could not start DuckAI:", error);
+    console.error("Could not start NEXA:", error);
     process.exit(1);
   }
 }
