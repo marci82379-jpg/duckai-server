@@ -1,7 +1,6 @@
-
 {
-  "name": "nexa-server",
-  "version": "3.0.0",
+  "name": "duckai-server",
+  "version": "1.0.0",
   "type": "module",
   "main": "server.js",
   "scripts": {
